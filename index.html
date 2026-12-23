@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario Kiehl</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #111827;
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+      --out-bg: #fee2e2;
+      --out-fg: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+    .head-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .sub { font-size: 0.82rem; color: var(--muted); }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.sm { padding: 7px 11px; font-size: 0.85rem; }
+    .tabs { display: flex; gap: 8px; margin-top: 12px; }
+    .tab {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .stat .k { font-size: 0.78rem; color: var(--muted); }
+    .stat .v { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .search { flex: 1 1 220px; }
+    .list { display: grid; gap: 10px; }
+    .item {
+      display: grid;
+      grid-template-columns: 76px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .thumb {
+      width: 76px;
+      height: 76px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: #f3f4f6;
+      border: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .title { font-weight: 700; font-size: 1rem; }
+    .meta { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .out { background: var(--out-bg); color: var(--out-fg); }
+    .qty-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 96px;
+    }
+    .qty { font-size: 1.35rem; font-weight: 800; }
+    .step-row { display: flex; gap: 6px; }
+    .step {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .step.plus { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .log-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px;
+      max-height: 90vh;
+      overflow: auto;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; }
+    .quick-nums { display: flex; gap: 8px; margin-bottom: 10px; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+    .hidden { display: none; }
+    @media (max-width: 600px) {
+      .item { grid-template-columns: 64px 1fr; }
+      .thumb { width: 64px; height: 64px; }
+      .qty-box {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="head-row">
+        <div>
+          <h1>Inventario Kiehl</h1>
+          <div class="sub" id="syncStatus">Salvataggio locale attivo su questo dispositivo</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn sm" onclick="exportCSV()">Esporta CSV</button>
+          <button class="btn primary sm" onclick="openProductModal()">+ Nuovo Prodotto</button>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab active" id="tabInv" onclick="switchTab('inv')">Magazzino</button>
+        <button class="tab" id="tabLog" onclick="switchTab('log')">Storico movimenti</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="viewInv">
+      <div class="stats">
+        <div class="stat"><div class="k">Referenze</div><div class="v" id="statRefs">0</div></div>
+        <div class="stat"><div class="k">Pezzi totali</div><div class="v" id="statUnits">0</div></div>
+        <div class="stat"><div class="k">Sotto scorta</div><div class="v" id="statLow">0</div></div>
+      </div>
+
+      <div class="toolbar">
+        <input class="search" id="searchInput" type="search" placeholder="Cerca prodotto, codice o formato..." oninput="render()" />
+        <select id="filterSelect" style="width:auto; min-width:160px;" onchange="render()">
+          <option value="all">Tutti</option>
+          <option value="low">Sotto scorta / Esauriti</option>
+          <option value="out">Esauriti</option>
+        </select>
+      </div>
+
+      <div class="list" id="productList"></div>
+    </section>
+
+    <section id="viewLog" class="hidden" style="margin-top:16px;">
+      <div class="list" id="logList"></div>
+    </section>
+  </main>
+
+  <!-- Modale Carico / Scarico -->
+  <div class="modal-bg" id="moveModal">
+    <div class="modal">
+      <h2 id="moveTitle" style="margin:0 0 6px; font-size:1.15rem;"></h2>
+      <div class="meta" id="moveSub" style="margin-bottom:12px;"></div>
+      <div class="quick-nums">
+        <button class="btn sm" onclick="setMoveQty(1)">1</button>
+        <button class="btn sm" onclick="setMoveQty(5)">5</button>
+        <button class="btn sm" onclick="setMoveQty(10)">10</button>
+      </div>
+      <div class="field">
+        <label>Quantità</label>
+        <input id="moveQty" type="number" min="1" value="1" />
+      </div>
+      <div class="field">
+        <label>Operatore</label>
+        <select id="moveOperator">
+          <option value="Cristiano">Cristiano</option>
+          <option value="Collega 1">Collega 1</option>
+          <option value="Collega 2">Collega 2</option>
+          <option value="Altro">Altro</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Nota (opzionale: DDT, cliente, ecc.)</label>
+        <input id="moveNote" type="text" placeholder="Es. DDT 412 o vendita banco" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModals()">Annulla</button>
+        <button class="btn primary" onclick="confirmMove()">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Nuovo / Modifica Prodotto -->
+  <div class="modal-bg" id="productModal">
+    <div class="modal">
+      <h2 id="prodTitle" style="margin:0 0 12px; font-size:1.15rem;">Nuovo Prodotto</h2>
+      <div class="field"><label>Nome prodotto</label><input id="pName" placeholder="Es. Kiehl Torrent" /></div>
+      <div class="field"><label>Codice / SKU</label><input id="pSku" placeholder="Es. KH-10L" /></div>
+      <div class="field"><label>Formato</label><input id="pFormat" placeholder="Es. Tanica 10L" /></div>
+      <div class="field"><label>Giacenza</label><input id="pQty" type="number" min="0" value="0" /></div>
+      <div class="field"><label>Scorta minima</label><input id="pMin" type="number" min="0" value="2" /></div>
+      <div class="field">
+        <label>Foto prodotto (PC o fotocamera iPhone)</label>
+        <input id="pFile" type="file" accept="image/*" onchange="handlePhoto(this)" />
+        <img id="pPreview" class="thumb" style="margin-top:8px; display:none;" alt="Anteprima" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModals()">Annulla</button>
+        <button class="btn primary" onclick="saveProduct()">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Foto -->
+  <div class="modal-bg" id="imgModal" onclick="closeModals()">
+    <img id="imgFull" style="max-width:92vw; max-height:85vh; border-radius:14px; background:#fff;" alt="Foto prodotto" />
+  </div>
+
+  <script>
+    const STORAGE_KEY = "kiehl_inv_v1";
+    const PLACEHOLDER_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+        <rect width="200" height="200" fill="#eef2f7"/>
+        <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="18" font-weight="700">KIEHL</text>
+      </svg>`
+    );
+
+    const DEFAULT_DATA = {
+      products: [
+        { id: "1", name: "Kiehl Detergente Universale", sku: "KH-10", format: "Tanica 10L", qty: 8, min: 3, img: PLACEHOLDER_IMG },
+        { id: "2", name: "Kiehl Sgrassatore Intensivo", sku: "KH-01", format: "Flacone 1L", qty: 2, min: 4, img: PLACEHOLDER_IMG },
+        { id: "3", name: "Kiehl Cera Protettiva", sku: "KH-05", format: "Tanica 5L", qty: 0, min: 2, img: PLACEHOLDER_IMG }
+      ],
+      logs: []
+    };
+
+    let state = loadState();
+    let activeMove = null;
+    let editingId = null;
+    let draftImg = PLACEHOLDER_IMG;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_DATA);
+        const parsed = JSON.parse(raw);
+        return {
+          products: Array.isArray(parsed.products) ? parsed.products : [],
+          logs: Array.isArray(parsed.logs) ? parsed.logs : []
+        };
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function switchTab(tab) {
+      document.getElementById("tabInv").classList.toggle("active", tab === "inv");
+      document.getElementById("tabLog").classList.toggle("active", tab === "log");
+      document.getElementById("viewInv").classList.toggle("hidden", tab !== "inv");
+      document.getElementById("viewLog").classList.toggle("hidden", tab !== "log");
+      if (tab === "log") renderLogs();
+    }
+
+    function render() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filter = document.getElementById("filterSelect").value;
+
+      const totalUnits = state.products.reduce((s, p) => s + Number(p.qty || 0), 0);
+      const lowCount = state.products.filter(p => Number(p.qty) <= Number(p.min)).length;
+      document.getElementById("statRefs").textContent = state.products.length;
+      document.getElementById("statUnits").textContent = totalUnits;
+      document.getElementById("statLow").textContent = lowCount;
+
+      const filtered = state.products.filter(p => {
+        const matchText = !q || [p.name, p.sku, p.format].some(v => String(v || "").toLowerCase().includes(q));
+        if (!matchText) return false;
+        if (filter === "out") return Number(p.qty) === 0;
+        if (filter === "low") return Number(p.qty) <= Number(p.min);
+        return true;
+      });
+
+      const list = document.getElementById("productList");
+      if (!filtered.length) {
+        list.innerHTML = `<div class="item"><div class="meta">Nessun prodotto trovato.</div></div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(p => {
+        let badge = `<span class="badge ok">Disponibile</span>`;
+        if (Number(p.qty) === 0) badge = `<span class="badge out">Esaurito</span>`;
+        else if (Number(p.qty) <= Number(p.min)) badge = `<span class="badge warn">Sotto scorta</span>`;
+
+        return `
+          <div class="item">
+            <img class="thumb" src="${p.img || PLACEHOLDER_IMG}" alt="${escapeHtml(p.name)}" onclick="openImg('${p.img || PLACEHOLDER_IMG}')" />
+            <div>
+              <div class="title">${escapeHtml(p.name)}</div>
+              <div class="meta">${escapeHtml(p.sku || "—")} • ${escapeHtml(p.format || "—")} • Min: ${p.min}</div>
+              ${badge}
+              <button class="btn sm" style="margin-left:6px;" onclick="openProductModal('${p.id}')">Modifica</button>
+            </div>
+            <div class="qty-box">
+              <div class="qty">${p.qty}</div>
+              <div class="step-row">
+                <button class="step" onclick="openMove('${p.id}', -1)">−</button>
+                <button class="step plus" onclick="openMove('${p.id}', 1)">+</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openMove(id, delta) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      activeMove = { id, delta };
+      document.getElementById("moveTitle").textContent = (delta > 0 ? "Carico: " : "Scarico: ") + p.name;
+      document.getElementById("moveSub").textContent = `Giacenza attuale: ${p.qty} • ${p.format || ""}`;
+      document.getElementById("moveQty").value = 1;
+      document.getElementById("moveNote").value = "";
+      document.getElementById("moveModal").classList.add("open");
+    }
+
+    function setMoveQty(n) {
+      document.getElementById("moveQty").value = n;
+    }
+
+    function confirmMove() {
+      if (!activeMove) return;
+      const p = state.products.find(x => x.id === activeMove.id);
+      if (!p) return;
+      const qty = Math.max(1, parseInt(document.getElementById("moveQty").value, 10) || 1);
+      const op = document.getElementById("moveOperator").value;
+      const note = document.getElementById("moveNote").value.trim();
+
+      if (activeMove.delta < 0 && p.qty - qty < 0) {
+        alert("Impossibile scaricare più pezzi di quelli disponibili in magazzino.");
+        return;
+      }
+
+      p.qty = p.qty + (activeMove.delta * qty);
+      state.logs.unshift({
+        date: new Date().toLocaleString("it-IT"),
+        type: activeMove.delta > 0 ? "CARICO" : "SCARICO",
+        product: p.name,
+        delta: activeMove.delta * qty,
+        operator: op,
+        note
+      });
+      saveState();
+      closeModals();
+      render();
+    }
+
+    function openProductModal(id = null) {
+      editingId = id;
+      document.getElementById("pFile").value = "";
+      if (id) {
+        const p = state.products.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById("prodTitle").textContent = "Modifica Prodotto";
+        document.getElementById("pName").value = p.name;
+        document.getElementById("pSku").value = p.sku || "";
+        document.getElementById("pFormat").value = p.format || "";
+        document.getElementById("pQty").value = p.qty;
+        document.getElementById("pMin").value = p.min;
+        draftImg = p.img || PLACEHOLDER_IMG;
+      } else {
+        document.getElementById("prodTitle").textContent = "Nuovo Prodotto";
+        document.getElementById("pName").value = "";
+        document.getElementById("pSku").value = "";
+        document.getElementById("pFormat").value = "";
+        document.getElementById("pQty").value = 0;
+        document.getElementById("pMin").value = 2;
+        draftImg = PLACEHOLDER_IMG;
+      }
+      const prev = document.getElementById("pPreview");
+      prev.src = draftImg;
+      prev.style.display = "block";
+      document.getElementById("productModal").classList.add("open");
+    }
+
+    function handlePhoto(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 400;
+          const ratio = Math.min(max / img.width, max / img.height, 1);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          draftImg = canvas.toDataURL("image/jpeg", 0.78);
+          const prev = document.getElementById("pPreview");
+          prev.src = draftImg;
+          prev.style.display = "block";
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveProduct() {
+      const name = document.getElementById("pName").value.trim();
+      if (!name) { alert("Inserisci il nome del prodotto."); return; }
+      const sku = document.getElementById("pSku").value.trim();
+      const format = document.getElementById("pFormat").value.trim();
+      const qty = Math.max(0, parseInt(document.getElementById("pQty").value, 10) || 0);
+      const min = Math.max(0, parseInt(document.getElementById("pMin").value, 10) || 0);
+
+      if (editingId) {
+        const p = state.products.find(x => x.id === editingId);
+        if (p) Object.assign(p, { name, sku, format, qty, min, img: draftImg });
+      } else {
+        state.products.unshift({ id: String(Date.now()), name, sku, format, qty, min, img: draftImg });
+        state.logs.unshift({
+          date: new Date().toLocaleString("it-IT"),
+          type: "CREAZIONE",
+          product: name,
+          delta: qty,
+          operator: "Cristiano",
+          note: "Nuova referenza"
+        });
+      }
+      saveState();
+      closeModals();
+      render();
+    }
+
+    function renderLogs() {
+      const box = document.getElementById("logList");
+      if (!state.logs.length) {
+        box.innerHTML = `<div class="log-card"><div class="meta">Nessun movimento registrato finora.</div></div>`;
+        return;
+      }
+      box.innerHTML = state.logs.map(l => `
+        <div class="log-card">
+          <div>
+            <div class="title">${l.type} • ${escapeHtml(l.product)}</div>
+            <div class="meta">${l.date} • ${escapeHtml(l.operator)}${l.note ? " • " + escapeHtml(l.note) : ""}</div>
+          </div>
+          <div class="qty">${l.delta > 0 ? "+" + l.delta : l.delta}</div>
+        </div>
+      `).join("");
+    }
+
+    function exportCSV() {
+      const rows = [["Nome", "Codice", "Formato", "Giacenza", "ScortaMinima"]];
+      state.products.forEach(p => rows.push([p.name, p.sku, p.format, p.qty, p.min]));
+      const csv = rows.map(r => r.map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(";")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "inventario-kiehl.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function openImg(src) {
+      document.getElementById("imgFull").src = src;
+      document.getElementById("imgModal").classList.add("open");
+    }
+
+    function closeModals() {
+      document.querySelectorAll(".modal-bg").forEach(m => m.classList.remove("open"));
+      activeMove = null;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    render();
+  </script>
+</body>
+</html>
