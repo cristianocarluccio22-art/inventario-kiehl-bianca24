@@ -21,6 +21,8 @@
       --warn-fg: #92400e;
       --out-bg: #fee2e2;
       --out-fg: #991b1b;
+      --blue-bg: #e0f2fe;
+      --blue-fg: #075985;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,13 +30,13 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 40px;
+      padding-bottom: 48px;
     }
     header {
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(255,255,255,0.94);
+      background: rgba(255,255,255,0.95);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--line);
       padding: 14px 16px;
@@ -43,7 +45,7 @@
     .head-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       justify-content: space-between;
     }
@@ -63,9 +65,10 @@
       cursor: pointer;
     }
     .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.scan { background: var(--blue-bg); color: var(--blue-fg); border-color: #bae6fd; }
     .btn.danger { background: var(--out-bg); color: var(--out-fg); border-color: #fecaca; }
     .btn.sm { padding: 7px 11px; font-size: 0.85rem; }
-    .tabs { display: flex; gap: 8px; margin-top: 12px; }
+    .tabs { display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; padding-bottom: 2px; }
     .tab {
       border: 1px solid var(--line);
       background: var(--bg);
@@ -75,6 +78,7 @@
       font-weight: 600;
       font-size: 0.88rem;
       cursor: pointer;
+      white-space: nowrap;
     }
     .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     .stats {
@@ -170,6 +174,25 @@
       gap: 12px;
       align-items: center;
     }
+    .doc-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 84px 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    .doc-thumb {
+      width: 84px;
+      height: 100px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--line);
+      background: #f3f4f6;
+      cursor: pointer;
+    }
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -183,11 +206,11 @@
     .modal-bg.open { display: flex; }
     .modal {
       width: 100%;
-      max-width: 460px;
+      max-width: 560px;
       background: #fff;
       border-radius: 18px;
       padding: 18px;
-      max-height: 90vh;
+      max-height: 92vh;
       overflow: auto;
     }
     .field { margin-bottom: 12px; }
@@ -195,6 +218,26 @@
     .quick-nums { display: flex; gap: 8px; margin-bottom: 10px; }
     .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
     .hidden { display: none; }
+    .doc-work-img {
+      width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+      background: #f3f4f6;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      cursor: zoom-in;
+      margin-bottom: 12px;
+    }
+    .mini-prod {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
     @media (max-width: 600px) {
       .item { grid-template-columns: 64px 1fr; }
       .thumb { width: 64px; height: 64px; }
@@ -205,6 +248,8 @@
         border-top: 1px solid var(--line);
         padding-top: 10px;
       }
+      .doc-card { grid-template-columns: 68px 1fr; }
+      .doc-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
     }
   </style>
 </head>
@@ -217,6 +262,8 @@
           <div class="sub"><span class="dot" id="syncDot"></span><span id="syncStatus">Connessione al cloud in corso...</span></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="file" id="bollaInput" accept="image/*" capture="environment" class="hidden" onchange="handleBollaCapture(this)" />
+          <button class="btn scan sm" onclick="document.getElementById('bollaInput').click()">📷 Inquadra bolla</button>
           <button class="btn sm" onclick="exportCSV()">Esporta CSV</button>
           <button class="btn primary sm" onclick="openProductModal()">+ Nuovo Prodotto</button>
         </div>
@@ -224,6 +271,7 @@
       <div class="tabs">
         <button class="tab active" id="tabInv" onclick="switchTab('inv')">Magazzino</button>
         <button class="tab" id="tabLog" onclick="switchTab('log')">Storico movimenti</button>
+        <button class="tab" id="tabDocs" onclick="switchTab('docs')">Bolle / DDT</button>
       </div>
     </div>
   </header>
@@ -251,7 +299,63 @@
     <section id="viewLog" class="hidden" style="margin-top:16px;">
       <div class="list" id="logList"></div>
     </section>
+
+    <section id="viewDocs" class="hidden" style="margin-top:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+        <div class="meta">Archivio foto delle bolle / DDT sincronizzato su tutti i dispositivi.</div>
+        <button class="btn scan sm" onclick="document.getElementById('bollaInput').click()">📷 Nuova foto bolla</button>
+      </div>
+      <div class="list" id="docsList"></div>
+    </section>
   </main>
+
+  <!-- Modale Salvataggio Nuova Bolla -->
+  <div class="modal-bg" id="newBollaModal">
+    <div class="modal">
+      <h2 style="margin:0 0 10px; font-size:1.15rem;">Salva foto bolla / DDT</h2>
+      <img id="bollaPreview" class="doc-work-img" alt="Anteprima bolla" />
+      <div class="field">
+        <label>Titolo / Numero DDT (es. DDT 412 Kiehl)</label>
+        <input id="bTitle" type="text" placeholder="Es. DDT 412 - Fornitore Kiehl" />
+      </div>
+      <div class="field">
+        <label>Operatore</label>
+        <select id="bOperator">
+          <option value="Cristiano">Cristiano</option>
+          <option value="Collega 1">Collega 1</option>
+          <option value="Collega 2">Collega 2</option>
+          <option value="Altro">Altro</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Note (opzionale)</label>
+        <input id="bNote" type="text" placeholder="Es. Merce arrivata completa" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModals()">Annulla</button>
+        <button class="btn primary" onclick="saveBolla()">Salva e apri per carico/scarico</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Lavoro sulla Bolla (Foto + +/- Prodotti) -->
+  <div class="modal-bg" id="workBollaModal">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <h2 id="wbTitle" style="margin:0; font-size:1.1rem;">Bolla</h2>
+        <button class="btn sm" onclick="closeModals()">Chiudi</button>
+      </div>
+      <div class="meta" id="wbMeta" style="margin-bottom:8px;"></div>
+      <img id="wbImg" class="doc-work-img" alt="Foto bolla" onclick="openImg(this.src)" />
+      <div class="meta" style="margin-bottom:8px;">Tocca la foto per ingrandirla. Usa <strong>+</strong> e <strong>−</strong> qui sotto per aggiornare le giacenze guardando la bolla:</div>
+      <input id="wbSearch" type="search" placeholder="Filtra prodotto..." oninput="renderWorkBollaProducts()" style="margin-bottom:10px;" />
+      <div id="wbProducts"></div>
+      <div class="modal-actions">
+        <button class="btn danger" id="wbDeleteBtn" onclick="deleteActiveBolla()" style="margin-right:auto;">Elimina bolla</button>
+        <button class="btn primary" onclick="closeModals()">Fatto</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modale Carico / Scarico -->
   <div class="modal-bg" id="moveModal">
@@ -311,13 +415,13 @@
 
   <!-- Lightbox Foto -->
   <div class="modal-bg" id="imgModal" onclick="closeModals()">
-    <img id="imgFull" style="max-width:92vw; max-height:85vh; border-radius:14px; background:#fff;" alt="Foto prodotto" />
+    <img id="imgFull" style="max-width:94vw; max-height:90vh; border-radius:14px; background:#fff;" alt="Foto" />
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc,
+      getFirestore, collection, doc, addDoc, updateDoc, deleteDoc,
       onSnapshot, query, orderBy, limit
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -343,9 +447,12 @@
 
     let products = [];
     let logs = [];
+    let bolle = [];
     let activeMove = null;
     let editingId = null;
     let draftImg = PLACEHOLDER_IMG;
+    let draftBollaImg = "";
+    let activeBollaId = null;
 
     const dot = document.getElementById("syncDot");
     const statusText = document.getElementById("syncStatus");
@@ -356,24 +463,31 @@
       dot.className = "dot online";
       statusText.textContent = "Sincronizzazione cloud attiva in tempo reale";
       render();
+      if (activeBollaId) renderWorkBollaProducts();
     }, (err) => {
       dot.className = "dot err";
       statusText.textContent = "Errore connessione cloud: " + err.message;
     });
 
-    onSnapshot(query(collection(db, "logs"), orderBy("ts", "desc"), limit(100)), (snap) => {
+    onSnapshot(query(collection(db, "logs"), orderBy("ts", "desc"), limit(120)), (snap) => {
       logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      if (!document.getElementById("viewLog").classList.contains("hidden")) {
-        renderLogs();
-      }
+      if (!document.getElementById("viewLog").classList.contains("hidden")) renderLogs();
+    });
+
+    onSnapshot(query(collection(db, "bolle"), orderBy("ts", "desc"), limit(60)), (snap) => {
+      bolle = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (!document.getElementById("viewDocs").classList.contains("hidden")) renderDocs();
     });
 
     window.switchTab = function(tab) {
       document.getElementById("tabInv").classList.toggle("active", tab === "inv");
       document.getElementById("tabLog").classList.toggle("active", tab === "log");
+      document.getElementById("tabDocs").classList.toggle("active", tab === "docs");
       document.getElementById("viewInv").classList.toggle("hidden", tab !== "inv");
       document.getElementById("viewLog").classList.toggle("hidden", tab !== "log");
+      document.getElementById("viewDocs").classList.toggle("hidden", tab !== "docs");
       if (tab === "log") renderLogs();
+      if (tab === "docs") renderDocs();
     };
 
     window.render = function() {
@@ -396,7 +510,7 @@
 
       const list = document.getElementById("productList");
       if (!filtered.length) {
-        list.innerHTML = `<div class="item"><div class="meta">Nessun prodotto in magazzino. Premi "+ Nuovo Prodotto" per iniziare!</div></div>`;
+        list.innerHTML = `<div class="item"><div class="meta">Nessun prodotto trovato.</div></div>`;
         return;
       }
 
@@ -427,6 +541,141 @@
       }).join("");
     };
 
+    /* ---- Gestione Bolle / DDT ---- */
+    window.handleBollaCapture = function(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 1100;
+          const ratio = Math.min(max / img.width, max / img.height, 1);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          draftBollaImg = canvas.toDataURL("image/jpeg", 0.68);
+          document.getElementById("bollaPreview").src = draftBollaImg;
+          document.getElementById("bTitle").value = "Bolla " + new Date().toLocaleDateString("it-IT");
+          document.getElementById("bNote").value = "";
+          document.getElementById("newBollaModal").classList.add("open");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      input.value = "";
+    };
+
+    window.saveBolla = async function() {
+      if (!draftBollaImg) return;
+      const title = document.getElementById("bTitle").value.trim() || ("Bolla " + new Date().toLocaleDateString("it-IT"));
+      const operator = document.getElementById("bOperator").value;
+      const note = document.getElementById("bNote").value.trim();
+
+      const ref = await addDoc(collection(db, "bolle"), {
+        ts: Date.now(),
+        date: new Date().toLocaleString("it-IT"),
+        title,
+        operator,
+        note,
+        img: draftBollaImg
+      });
+
+      await addDoc(collection(db, "logs"), {
+        ts: Date.now(),
+        date: new Date().toLocaleString("it-IT"),
+        type: "BOLLA",
+        product: title,
+        delta: 0,
+        operator,
+        note: note || "Foto bolla archiviata",
+        bollaId: ref.id
+      });
+
+      closeModals();
+      switchTab("docs");
+      openWorkBolla(ref.id, { title, date: new Date().toLocaleString("it-IT"), operator, note, img: draftBollaImg });
+    };
+
+    window.renderDocs = function() {
+      const box = document.getElementById("docsList");
+      if (!bolle.length) {
+        box.innerHTML = `<div class="log-card"><div class="meta">Nessuna bolla fotografata. Tocca <strong>📷 Inquadra bolla</strong> in alto per aggiungerne una.</div></div>`;
+        return;
+      }
+      box.innerHTML = bolle.map(b => `
+        <div class="doc-card">
+          <img class="doc-thumb" src="${b.img}" alt="${escapeHtml(b.title)}" onclick="openImg('${b.img}')" />
+          <div>
+            <div class="title">${escapeHtml(b.title)}</div>
+            <div class="meta">${b.date} • ${escapeHtml(b.operator || "—")}</div>
+            ${b.note ? `<div class="meta">${escapeHtml(b.note)}</div>` : ""}
+          </div>
+          <div class="doc-actions">
+            <button class="btn primary sm" onclick="openWorkBolla('${b.id}')">Apri e aggiorna</button>
+          </div>
+        </div>
+      `).join("");
+    };
+
+    window.openWorkBolla = function(id, fallback = null) {
+      const b = bolle.find(x => x.id === id) || fallback;
+      if (!b) return;
+      activeBollaId = id;
+      document.getElementById("wbTitle").textContent = b.title;
+      document.getElementById("wbMeta").textContent = `${b.date} • ${b.operator || ""}${b.note ? " • " + b.note : ""}`;
+      document.getElementById("wbImg").src = b.img;
+      document.getElementById("wbSearch").value = "";
+      renderWorkBollaProducts();
+      document.getElementById("workBollaModal").classList.add("open");
+    };
+
+    window.renderWorkBollaProducts = function() {
+      const q = document.getElementById("wbSearch").value.trim().toLowerCase();
+      const filtered = products.filter(p => !q || [p.name, p.sku, p.format].some(v => String(v || "").toLowerCase().includes(q)));
+      const box = document.getElementById("wbProducts");
+      box.innerHTML = filtered.map(p => `
+        <div class="mini-prod">
+          <div>
+            <div style="font-weight:700; font-size:0.95rem;">${escapeHtml(p.name)}</div>
+            <div class="meta">Attuali: <strong>${p.qty ?? 0}</strong> • ${escapeHtml(p.format || "")}</div>
+          </div>
+          <div class="step-row">
+            <button class="step" style="width:38px; height:38px;" onclick="quickMoveFromBolla('${p.id}', -1)">−</button>
+            <button class="step plus" style="width:38px; height:38px;" onclick="quickMoveFromBolla('${p.id}', 1)">+</button>
+          </div>
+        </div>
+      `).join("");
+    };
+
+    window.quickMoveFromBolla = async function(prodId, delta) {
+      const p = products.find(x => x.id === prodId);
+      const b = bolle.find(x => x.id === activeBollaId);
+      if (!p) return;
+      if (delta < 0 && Number(p.qty) <= 0) return;
+
+      await updateDoc(doc(db, "products", p.id), { qty: Number(p.qty) + delta });
+      await addDoc(collection(db, "logs"), {
+        ts: Date.now(),
+        date: new Date().toLocaleString("it-IT"),
+        type: delta > 0 ? "CARICO" : "SCARICO",
+        product: p.name,
+        delta,
+        operator: b ? (b.operator || "Cristiano") : "Cristiano",
+        note: b ? ("Da " + b.title) : "Da bolla",
+        bollaId: activeBollaId || null
+      });
+    };
+
+    window.deleteActiveBolla = async function() {
+      if (!activeBollaId) return;
+      if (!confirm("Vuoi eliminare questa foto bolla dall'archivio?")) return;
+      await deleteDoc(doc(db, "bolle", activeBollaId));
+      closeModals();
+    };
+
+    /* ---- Carico / Scarico classico ---- */
     window.openMove = function(id, delta) {
       const p = products.find(x => x.id === id);
       if (!p) return;
@@ -438,9 +687,7 @@
       document.getElementById("moveModal").classList.add("open");
     };
 
-    window.setMoveQty = function(n) {
-      document.getElementById("moveQty").value = n;
-    };
+    window.setMoveQty = function(n) { document.getElementById("moveQty").value = n; };
 
     window.confirmMove = async function() {
       if (!activeMove) return;
@@ -469,6 +716,7 @@
       closeModals();
     };
 
+    /* ---- Prodotti ---- */
     window.openProductModal = function(id = null) {
       editingId = id;
       document.getElementById("pFile").value = "";
@@ -555,6 +803,7 @@
       closeModals();
     };
 
+    /* ---- Storico ---- */
     window.renderLogs = function() {
       const box = document.getElementById("logList");
       if (!logs.length) {
@@ -566,8 +815,9 @@
           <div>
             <div class="title">${l.type} • ${escapeHtml(l.product)}</div>
             <div class="meta">${l.date} • ${escapeHtml(l.operator)}${l.note ? " • " + escapeHtml(l.note) : ""}</div>
+            ${l.bollaId ? `<button class="btn scan sm" style="margin-top:6px;" onclick="openWorkBolla('${l.bollaId}')">Vedi bolla</button>` : ""}
           </div>
-          <div class="qty">${l.delta > 0 ? "+" + l.delta : l.delta}</div>
+          <div class="qty">${l.type === "BOLLA" ? "📄" : (l.delta > 0 ? "+" + l.delta : l.delta)}</div>
         </div>
       `).join("");
     };
@@ -593,6 +843,7 @@
     window.closeModals = function() {
       document.querySelectorAll(".modal-bg").forEach(m => m.classList.remove("open"));
       activeMove = null;
+      activeBollaId = null;
     };
 
     function escapeHtml(str) {
