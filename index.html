@@ -144,6 +144,9 @@
     .ok { background: var(--ok-bg); color: var(--ok-fg); }
     .warn { background: var(--warn-bg); color: var(--warn-fg); }
     .out { background: var(--out-bg); color: var(--out-fg); }
+    .status-verify { background: var(--warn-bg); color: var(--warn-fg); }
+    .status-loaded { background: var(--blue-bg); color: var(--blue-fg); }
+    .status-confirmed { background: var(--ok-bg); color: var(--ok-fg); }
     .qty-box {
       display: flex;
       flex-direction: column;
@@ -193,6 +196,7 @@
       background: #f3f4f6;
       cursor: pointer;
     }
+    .doc-actions { display: flex; flex-direction: column; gap: 6px; min-width: 148px; }
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -249,7 +253,7 @@
         padding-top: 10px;
       }
       .doc-card { grid-template-columns: 68px 1fr; }
-      .doc-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+      .doc-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; min-width: 0; }
     }
   </style>
 </head>
@@ -301,9 +305,14 @@
     </section>
 
     <section id="viewDocs" class="hidden" style="margin-top:16px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-        <div class="meta">Archivio foto delle bolle / DDT sincronizzato su tutti i dispositivi.</div>
-        <button class="btn scan sm" onclick="document.getElementById('bollaInput').click()">📷 Nuova foto bolla</button>
+      <div class="toolbar">
+        <select id="docStatusFilter" style="width:auto; min-width:190px;" onchange="renderDocs()">
+          <option value="all">Tutti gli stati</option>
+          <option value="verify">Da verificare</option>
+          <option value="loaded">Caricata</option>
+          <option value="confirmed">Confermata</option>
+        </select>
+        <button class="btn scan sm" style="margin-left:auto;" onclick="document.getElementById('bollaInput').click()">📷 Nuova foto bolla</button>
       </div>
       <div class="list" id="docsList"></div>
     </section>
@@ -317,6 +326,14 @@
       <div class="field">
         <label>Titolo / Numero DDT (es. DDT 412 Kiehl)</label>
         <input id="bTitle" type="text" placeholder="Es. DDT 412 - Fornitore Kiehl" />
+      </div>
+      <div class="field">
+        <label>Stato iniziale</label>
+        <select id="bStatus">
+          <option value="verify">Da verificare</option>
+          <option value="loaded">Caricata</option>
+          <option value="confirmed">Confermata</option>
+        </select>
       </div>
       <div class="field">
         <label>Operatore</label>
@@ -338,7 +355,7 @@
     </div>
   </div>
 
-  <!-- Modale Lavoro sulla Bolla (Foto + +/- Prodotti) -->
+  <!-- Modale Lavoro sulla Bolla (Stato + Foto + +/- Prodotti) -->
   <div class="modal-bg" id="workBollaModal">
     <div class="modal">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
@@ -346,6 +363,14 @@
         <button class="btn sm" onclick="closeModals()">Chiudi</button>
       </div>
       <div class="meta" id="wbMeta" style="margin-bottom:8px;"></div>
+      <div class="field">
+        <label>Stato bolla</label>
+        <select id="wbStatus" onchange="changeActiveBollaStatus(this.value)">
+          <option value="verify">Da verificare</option>
+          <option value="loaded">Caricata</option>
+          <option value="confirmed">Confermata</option>
+        </select>
+      </div>
       <img id="wbImg" class="doc-work-img" alt="Foto bolla" onclick="openImg(this.src)" />
       <div class="meta" style="margin-bottom:8px;">Tocca la foto per ingrandirla. Usa <strong>+</strong> e <strong>−</strong> qui sotto per aggiornare le giacenze guardando la bolla:</div>
       <input id="wbSearch" type="search" placeholder="Filtra prodotto..." oninput="renderWorkBollaProducts()" style="margin-bottom:10px;" />
@@ -438,6 +463,12 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    const STATUS_META = {
+      verify: { label: "Da verificare", cls: "status-verify" },
+      loaded: { label: "Caricata", cls: "status-loaded" },
+      confirmed: { label: "Confermata", cls: "status-confirmed" }
+    };
+
     const PLACEHOLDER_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
         <rect width="200" height="200" fill="#eef2f7"/>
@@ -477,6 +508,12 @@
     onSnapshot(query(collection(db, "bolle"), orderBy("ts", "desc"), limit(60)), (snap) => {
       bolle = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       if (!document.getElementById("viewDocs").classList.contains("hidden")) renderDocs();
+      if (activeBollaId) {
+        const current = bolle.find(x => x.id === activeBollaId);
+        if (current) {
+          document.getElementById("wbStatus").value = current.status || "verify";
+        }
+      }
     });
 
     window.switchTab = function(tab) {
@@ -558,6 +595,7 @@
           draftBollaImg = canvas.toDataURL("image/jpeg", 0.68);
           document.getElementById("bollaPreview").src = draftBollaImg;
           document.getElementById("bTitle").value = "Bolla " + new Date().toLocaleDateString("it-IT");
+          document.getElementById("bStatus").value = "verify";
           document.getElementById("bNote").value = "";
           document.getElementById("newBollaModal").classList.add("open");
         };
@@ -570,6 +608,7 @@
     window.saveBolla = async function() {
       if (!draftBollaImg) return;
       const title = document.getElementById("bTitle").value.trim() || ("Bolla " + new Date().toLocaleDateString("it-IT"));
+      const status = document.getElementById("bStatus").value || "verify";
       const operator = document.getElementById("bOperator").value;
       const note = document.getElementById("bNote").value.trim();
 
@@ -577,6 +616,7 @@
         ts: Date.now(),
         date: new Date().toLocaleString("it-IT"),
         title,
+        status,
         operator,
         note,
         img: draftBollaImg
@@ -589,34 +629,68 @@
         product: title,
         delta: 0,
         operator,
-        note: note || "Foto bolla archiviata",
+        note: `Stato: ${STATUS_META[status].label}${note ? " • " + note : ""}`,
         bollaId: ref.id
       });
 
       closeModals();
       switchTab("docs");
-      openWorkBolla(ref.id, { title, date: new Date().toLocaleString("it-IT"), operator, note, img: draftBollaImg });
+      openWorkBolla(ref.id, { title, status, date: new Date().toLocaleString("it-IT"), operator, note, img: draftBollaImg });
     };
 
     window.renderDocs = function() {
       const box = document.getElementById("docsList");
-      if (!bolle.length) {
-        box.innerHTML = `<div class="log-card"><div class="meta">Nessuna bolla fotografata. Tocca <strong>📷 Inquadra bolla</strong> in alto per aggiungerne una.</div></div>`;
+      const filter = document.getElementById("docStatusFilter").value;
+      const filtered = bolle.filter(b => filter === "all" || (b.status || "verify") === filter);
+
+      if (!filtered.length) {
+        box.innerHTML = `<div class="log-card"><div class="meta">Nessuna bolla trovata per questo filtro.</div></div>`;
         return;
       }
-      box.innerHTML = bolle.map(b => `
-        <div class="doc-card">
-          <img class="doc-thumb" src="${b.img}" alt="${escapeHtml(b.title)}" onclick="openImg('${b.img}')" />
-          <div>
-            <div class="title">${escapeHtml(b.title)}</div>
-            <div class="meta">${b.date} • ${escapeHtml(b.operator || "—")}</div>
-            ${b.note ? `<div class="meta">${escapeHtml(b.note)}</div>` : ""}
+
+      box.innerHTML = filtered.map(b => {
+        const st = STATUS_META[b.status] || STATUS_META.verify;
+        return `
+          <div class="doc-card">
+            <img class="doc-thumb" src="${b.img}" alt="${escapeHtml(b.title)}" onclick="openImg('${b.img}')" />
+            <div>
+              <div class="title">${escapeHtml(b.title)}</div>
+              <div class="meta">${b.date} • ${escapeHtml(b.operator || "—")}</div>
+              <span class="badge ${st.cls}">${st.label}</span>
+              ${b.note ? `<div class="meta">${escapeHtml(b.note)}</div>` : ""}
+            </div>
+            <div class="doc-actions">
+              <select onchange="setBollaStatus('${b.id}', this.value)" style="padding:7px 9px; font-size:0.84rem;">
+                <option value="verify" ${(b.status || "verify") === "verify" ? "selected" : ""}>Da verificare</option>
+                <option value="loaded" ${b.status === "loaded" ? "selected" : ""}>Caricata</option>
+                <option value="confirmed" ${b.status === "confirmed" ? "selected" : ""}>Confermata</option>
+              </select>
+              <button class="btn primary sm" onclick="openWorkBolla('${b.id}')">Apri e aggiorna</button>
+            </div>
           </div>
-          <div class="doc-actions">
-            <button class="btn primary sm" onclick="openWorkBolla('${b.id}')">Apri e aggiorna</button>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
+    };
+
+    window.setBollaStatus = async function(bollaId, newStatus) {
+      const b = bolle.find(x => x.id === bollaId);
+      if (!b || (b.status || "verify") === newStatus) return;
+      await updateDoc(doc(db, "bolle", bollaId), { status: newStatus });
+      await addDoc(collection(db, "logs"), {
+        ts: Date.now(),
+        date: new Date().toLocaleString("it-IT"),
+        type: "STATO BOLLA",
+        product: b.title,
+        delta: 0,
+        operator: "Cristiano",
+        note: `Stato → ${STATUS_META[newStatus].label}`,
+        bollaId
+      });
+    };
+
+    window.changeActiveBollaStatus = async function(newStatus) {
+      if (!activeBollaId) return;
+      await setBollaStatus(activeBollaId, newStatus);
     };
 
     window.openWorkBolla = function(id, fallback = null) {
@@ -625,6 +699,7 @@
       activeBollaId = id;
       document.getElementById("wbTitle").textContent = b.title;
       document.getElementById("wbMeta").textContent = `${b.date} • ${b.operator || ""}${b.note ? " • " + b.note : ""}`;
+      document.getElementById("wbStatus").value = b.status || "verify";
       document.getElementById("wbImg").src = b.img;
       document.getElementById("wbSearch").value = "";
       renderWorkBollaProducts();
@@ -817,7 +892,7 @@
             <div class="meta">${l.date} • ${escapeHtml(l.operator)}${l.note ? " • " + escapeHtml(l.note) : ""}</div>
             ${l.bollaId ? `<button class="btn scan sm" style="margin-top:6px;" onclick="openWorkBolla('${l.bollaId}')">Vedi bolla</button>` : ""}
           </div>
-          <div class="qty">${l.type === "BOLLA" ? "📄" : (l.delta > 0 ? "+" + l.delta : l.delta)}</div>
+          <div class="qty">${l.type === "BOLLA" || l.type === "STATO BOLLA" ? "📄" : (l.delta > 0 ? "+" + l.delta : l.delta)}</div>
         </div>
       `).join("");
     };
